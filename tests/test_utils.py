@@ -1,4 +1,11 @@
+import sys
+import pathlib
 import pytest
+
+# Garantir que o diretório do projeto está no sys.path para importar PorP8_authors
+repo_root = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(repo_root))
+
 from PorP8_authors import sanitize_filename, get_doi_from_title
 
 
