@@ -357,6 +357,11 @@ def try_direct_url_selenium(article_url, chrome_binary, chromedriver_path):
         if not article_url:
             return None, None
 
+        # basic validation: need a http(s) URL for driver.get
+        if not str(article_url).lower().startswith(('http://', 'https://')):
+            logging.debug(f"URL inválida para Selenium direto: {article_url}")
+            return None, None
+
         driver = iniciar_driver(chrome_binary, chromedriver_path)
         driver.get(article_url)
         time.sleep(5)
@@ -432,7 +437,7 @@ def processar_csv(csv_path, chrome_binary, chromedriver_path, verify_ssl=True, d
                 methods.append(lambda x: try_scihub(x, verify_ssl=verify_ssl))
             methods.extend([try_unpaywall, try_crossref])
             if allow_selenium:
-                methods.extend([lambda x: try_selenium_scihub(x, chrome_binary, chromedriver_path), lambda x: try_direct_url_selenium(x, chrome_binary, chromedriver_path)])
+                methods.extend([lambda x: try_selenium_scihub(x, chrome_binary, chromedriver_path), lambda x, row=row: try_direct_url_selenium(row.get('ArticleURL') or row.get('FullTextURL') or x, chrome_binary, chromedriver_path)])
             methods.extend([lambda x: (None, None), ])
 
             for method in methods:
@@ -499,9 +504,11 @@ def second_round_robust(chrome_binary, chromedriver, verify_ssl=True, dry_run=Fa
                 logging.info(f"DOI resolvido 2: {doi}")
             else:
                 logging.info("Não consegui resolver DOI pelo título.")
-
+        # attempt selenium using Sci-Hub first, then direct article URL if available
         for method in [lambda x: try_selenium_scihub(x, chrome_binary, chromedriver), lambda x: try_direct_url_selenium(x, chrome_binary, chromedriver)]:
-            pdf_url, metodo = method(doi or title)
+            # prefer DOI but allow title fallback
+            target = doi or title
+            pdf_url, metodo = method(target)
             if pdf_url:
                 success = download_pdf(pdf_url, filename, verify_ssl=verify_ssl, dry_run=dry_run)
                 if success:
@@ -511,35 +518,35 @@ def second_round_robust(chrome_binary, chromedriver, verify_ssl=True, dry_run=Fa
         else:
             logging.warning("Falhou até no modo robusto para: %s", title)
 
-    def main():
-        args = parse_args()
-        setup_logging(script_dir / "porp8.log")
+def main():
+    args = parse_args()
+    setup_logging(script_dir / "porp8.log")
 
-        # Ajusta email se necessário
-        ensure_contact_email()
+    # Ajusta email se necessário
+    ensure_contact_email()
 
-        # Checagens iniciais
-        missing = initial_checks_and_create_dirs(args.pop8, args.results_dir, args.downloads_dir, args.chrome_binary, args.chromedriver, no_selenium=args.no_selenium)
-        if missing:
-            for m in missing:
-                logging.warning(m)
+    # Checagens iniciais
+    missing = initial_checks_and_create_dirs(args.pop8, args.results_dir, args.downloads_dir, args.chrome_binary, args.chromedriver, no_selenium=args.no_selenium)
+    if missing:
+        for m in missing:
+            logging.warning(m)
 
-        # Etapa 1: buscas (pop8query)
-        searches = read_search_parameters(script_dir / "search_parameters.csv")
-        run_searches(searches, args.pop8, dry_run=args.dry_run, no_search=args.no_search)
+    # Etapa 1: buscas (pop8query)
+    searches = read_search_parameters(script_dir / "search_parameters.csv")
+    run_searches(searches, args.pop8, dry_run=args.dry_run, no_search=args.no_search)
 
-        # Agregação
-        porp8_search.aggregate_results(searches, Path(args.master_output))
+    # Agregação
+    porp8_search.aggregate_results(searches, Path(args.master_output))
 
-        # Etapa 2: download/processamento
-        run_processing_loop(args.results_dir, args.chrome_binary, args.chromedriver, verify_ssl=not args.insecure, dry_run=args.dry_run, allow_scihub=not args.no_scihub, allow_selenium=not args.no_selenium)
+    # Etapa 2: download/processamento
+    run_processing_loop(args.results_dir, args.chrome_binary, args.chromedriver, verify_ssl=not args.insecure, dry_run=args.dry_run, allow_scihub=not args.no_scihub, allow_selenium=not args.no_selenium)
 
-        # Segunda rodada
-        second_round_robust(args.chrome_binary, args.chromedriver, verify_ssl=not args.insecure, dry_run=args.dry_run)
+    # Segunda rodada
+    second_round_robust(args.chrome_binary, args.chromedriver, verify_ssl=not args.insecure, dry_run=args.dry_run)
 
 
-    if __name__ == "__main__":
-        main()
+if __name__ == "__main__":
+    main()
 
 
 
