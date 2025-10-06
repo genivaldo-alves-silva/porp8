@@ -511,6 +511,36 @@ def second_round_robust(chrome_binary, chromedriver, verify_ssl=True, dry_run=Fa
         else:
             logging.warning("Falhou até no modo robusto para: %s", title)
 
+    def main():
+        args = parse_args()
+        setup_logging(script_dir / "porp8.log")
+
+        # Ajusta email se necessário
+        ensure_contact_email()
+
+        # Checagens iniciais
+        missing = initial_checks_and_create_dirs(args.pop8, args.results_dir, args.downloads_dir, args.chrome_binary, args.chromedriver, no_selenium=args.no_selenium)
+        if missing:
+            for m in missing:
+                logging.warning(m)
+
+        # Etapa 1: buscas (pop8query)
+        searches = read_search_parameters(script_dir / "search_parameters.csv")
+        run_searches(searches, args.pop8, dry_run=args.dry_run, no_search=args.no_search)
+
+        # Agregação
+        porp8_search.aggregate_results(searches, Path(args.master_output))
+
+        # Etapa 2: download/processamento
+        run_processing_loop(args.results_dir, args.chrome_binary, args.chromedriver, verify_ssl=not args.insecure, dry_run=args.dry_run, allow_scihub=not args.no_scihub, allow_selenium=not args.no_selenium)
+
+        # Segunda rodada
+        second_round_robust(args.chrome_binary, args.chromedriver, verify_ssl=not args.insecure, dry_run=args.dry_run)
+
+
+    if __name__ == "__main__":
+        main()
+
 
 
 
