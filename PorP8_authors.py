@@ -9,6 +9,8 @@ import argparse
 import logging
 import shutil
 import sys
+from porp8 import search as porp8_search
+from porp8 import downloader as porp8_downloader
 
 # Caminho do script
 script_path = Path(__file__).resolve()
@@ -115,37 +117,11 @@ def aggregate_results(searches, master_output_file: Path):
 
 
 def read_search_parameters(csv_file_path):
-    if not os.path.exists(csv_file_path):
-        logging.warning(f"Arquivo de parâmetros não encontrado: {csv_file_path}")
-        return []
-    with open(csv_file_path, mode="r", encoding='utf-8') as file:
-        csv_reader = csv.DictReader(file)
-        return [row for row in csv_reader]
+    return porp8_search.read_search_parameters(csv_file_path)
 
 
 def run_searches(searches, pop8path, dry_run=False, no_search=False):
-    if no_search:
-        logging.info("Pulado: etapa de execução do pop8query (--no-search)")
-        return
-
-    for search in searches:
-        logging.info(f"Executando busca: {search.get('query')} ({search.get('search_type')})")
-        execute_search(
-            search.get("datasource"),
-            search.get("search_type"),
-            search.get("query"),
-            search.get("period"),
-            search.get("output_file"),
-            pop8path,
-            dry_run=dry_run,
-        )
-        if search != searches[-1]:
-            random_pause = random.uniform(30.0, 90.0)
-            logging.info(f"Aguardando {random_pause:.2f}s antes da próxima busca...")
-            if not dry_run:
-                time.sleep(random_pause)
-
-    logging.info("Todas as buscas concluídas.")
+    return porp8_search.run_searches(searches, pop8path, dry_run=dry_run, no_search=no_search)
 
 #############################    baixar os resultados
 # 
@@ -178,8 +154,25 @@ results_folder = Path(DEFAULT_RESULTS_DIR)
 output_folder = Path(DEFAULT_DOWNLOADS)
 log_file = script_dir / "porp8.log"
 
-# E-mail para Unpaywall (deve ser configurado pelo usuário)
-contact_email = os.environ.get("UNPAYWALL_EMAIL", "seu@email.com")
+# E-mail para Unpaywall (padrão configurado para o usuário e pode ser sobrescrito por env)
+contact_email = os.environ.get("UNPAYWALL_EMAIL", "genivaldobio@gmail.com")
+
+
+def ensure_contact_email():
+    """Garante que contact_email esteja definido; se em modo interativo pergunta ao usuário."""
+    global contact_email
+    if contact_email:
+        return contact_email
+    # se está num terminal interativo, pede ao usuário
+    try:
+        if sys.stdin.isatty():
+            val = input("Informe email para Unpaywall (ou Enter para pular): ").strip()
+            if val:
+                contact_email = val
+                return contact_email
+    except Exception:
+        pass
+    return contact_email
 
 # Domínios Sci-Hub (lista existente)
 scihub_domains = [
