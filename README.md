@@ -8,55 +8,75 @@ Requisitos
 
 - Python 3.9+
 - Google Chrome ou Chromium
-- chromedriver compatível
+```markdown
+# PorP8 — busca, agregação e download de PDFs (porp8)
+
+Descrição
+
+Este repositório fornece um orchestrator (`PorP8_authors.py`) que:
+- executa buscas usando o binário externo `pop8query` (configurado via `--pop8`);
+- agrega os CSVs resultantes em `results_pop/resultados_unificados.csv`;
+- tenta localizar e baixar PDFs usando várias estratégias: Unpaywall, Crossref, Sci‑Hub e abordagens com Selenium (Chrome/Chromedriver).
+
+Principais requisitos
+
+- Python 3.10+ (funciona com 3.12 também)
+- Google Chrome/Chromium compatível com o Chromedriver instalado
+- O executável `pop8query` (fornecido no repositório como `./pop8query` em alguns setups)
 
 Instalação
 
 ```bash
-python -m pip install -r requirements.txt
+python -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
 ```
 
-Uso (modo seguro, sem Selenium/SciHub):
+Variáveis de ambiente úteis
+
+- `UNPAYWALL_EMAIL` — email usado nas chamadas da API Unpaywall (ex: `export UNPAYWALL_EMAIL=you@domain.org`).
+
+Uso (exemplos)
+
+- Dry-run (seguro, não realiza downloads nem chamadas que salvam arquivos):
 
 ```bash
 python PorP8_authors.py --no-selenium --no-scihub --dry-run
 ```
 
-Argumentos principais
-
---pop8: caminho para o executável pop8query
---results-dir: diretório onde estão os CSVs resultantes (default: ./results_pop)
---downloads-dir: onde salvar PDFs (default: ./downloads)
---chrome-binary: caminho para binário do chrome
---chromedriver: caminho para chromedriver
---no-selenium: desabilita uso do Selenium
---no-scihub: desabilita tentativas via Sci-Hub
---dry-run: não executa downloads/requisições, apenas imprime o que faria
-
-Arquitetura e módulos
-
-- `porp8/search.py` — contém funções para executar `pop8query`, ler `search_parameters.csv` e agregar CSVs em um mestre.
-- `porp8/downloader.py` — contém funções que localizam e baixam PDFs (Unpaywall, Crossref, Sci-Hub, Selenium helpers), e funções auxiliares como `sanitize_filename`.
-
-Execução recomendada (passos)
-
-1. Configure `search_parameters.csv` com suas fontes e queries.
-2. Ajuste caminhos se necessário (ex.: `--chrome-binary`, `--chromedriver`).
-3. Execute em `--dry-run` primeiro para checar o fluxo:
+- Rodar apenas as buscas (gera CSVs em `results_pop/`):
 
 ```bash
-python3 PorP8_authors.py --dry-run
+python PorP8_authors.py --no-selenium --no-scihub
 ```
 
-4. Depois remova `--dry-run` para executar de verdade.
+- Rodar pipeline completo (busca → agregação → downloads):
+
+```bash
+python PorP8_authors.py --pop8 ./pop8query
+```
+
+Observações de execução
+
+- Logs principais: `porp8.log` (mensagens de info/debug).  
+- Resultado agregado: `results_pop/resultados_unificados.csv`.  
+- Log de resultados por item: `log_resultados.csv` (Status por título/DOI).  
+- PDFs baixados: diretório `downloads/`.
 
 Testes
 
 ```bash
-source .venv/bin/activate
+. .venv/bin/activate
 pytest -q
 ```
 
-Avisos legais
+Atenção legal e ética
 
-O script pode tentar obter PDFs via Sci-Hub, que envolve riscos legais dependendo do país. Use com responsabilidade e prefira fontes legais (Unpaywall, repositórios institucionais, solicitações via biblioteca).
+O script pode tentar localizar artigos por rotas não oficiais (p.ex. Sci‑Hub). A responsabilidade pelo uso é do operador. Prefira sempre fontes legais (Unpaywall, repositórios institucionais) e verifique as políticas locais.
+
+Contribuição
+
+- Branch de desenvolvimento principal usada aqui: `refactor/porp8`.  
+- Antes de enviar PR/merge, execute os testes e verifique `porp8.log` para problemas com Selenium/Chromedriver.
+
+```
